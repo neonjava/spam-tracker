@@ -1,20 +1,15 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { createHelpEmbed, createErrorEmbed } from '../utils/embeds';
-import { LoggingService } from '../services/loggingService';
+import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import type { Config } from '../config';
+import { help } from '../utils/embeds';
+import type { Command } from './types';
 
-export const data = new SlashCommandBuilder()
-  .setName('help')
-  .setDescription('View available commands');
+export const helpCommand = (config: Config): Command => ({
+  data: new SlashCommandBuilder()
+    .setName('help')
+    .setDescription('Show what the bot does')
+    .setContexts(InteractionContextType.Guild),
 
-export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  try {
-    await interaction.reply({ embeds: [createHelpEmbed()], ephemeral: true });
-  } catch (error: any) {
-    LoggingService.logError('HelpCommand', 'Error executing help command', error);
-    try {
-      await interaction.reply({ embeds: [createErrorEmbed('An error occurred.')], ephemeral: true });
-    } catch (e) {
-      // Ignore
-    }
-  }
-}
+  async execute(interaction) {
+    await interaction.reply({ embeds: [help(config)], flags: MessageFlags.Ephemeral });
+  },
+});

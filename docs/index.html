@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spam Tracker: an open-source spam trap for Discord</title>
+<meta name="description" content="A self-hosted Discord bot that catches spam bots and hijacked accounts with a trap channel.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="leaves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<nav class="island" aria-label="Sections">
+  <a class="brand" href="#top">🛡️ <span>Spam Tracker</span></a>
+  <a href="#how">How it works</a>
+  <a href="#setup">Set up</a>
+  <a href="#config">Settings</a>
+  <a href="https://github.com/neonjava/spam-tracker">GitHub</a>
+</nav>
+
+<main id="top">
+  <header class="hero">
+    <div>
+      <p class="muted">Open source, self-hosted</p>
+      <h1>Spam Tracker</h1>
+      <p class="lead">A Discord bot that catches spam bots and hijacked accounts with one trap channel. Run your own copy for your server.</p>
+      <p class="actions">
+        <a class="button primary" href="#setup">Set it up</a>
+        <a class="button" href="https://github.com/neonjava/spam-tracker">Get the code</a>
+      </p>
+      <dl class="figures">
+        <div><dt>Default timeout</dt><dd>2 h</dd></div>
+        <div><dt>Cleanup window</dt><dd>20 min</dd></div>
+        <div><dt>Privileged intents</dt><dd>0</dd></div>
+      </dl>
+    </div>
+
+    <section class="card channel" aria-label="Example of the trap channel">
+      <p class="channel-name"># dont-msg-or-upload-here</p>
+      <div class="post spam">
+        <b>hijacked_account</b>
+        <p>FREE NITRO!!! claim now</p>
+      </div>
+      <div class="post">
+        <b>Spam Tracker <span class="tag">bot</span></b>
+        <ul>
+          <li>Message deleted</li>
+          <li>Account timed out for 2 hours</li>
+          <li>Its other recent messages removed</li>
+          <li>Owner told by DM how to recover</li>
+        </ul>
+      </div>
+    </section>
+  </header>
+
+  <section id="how" class="grid">
+    <div class="panel">
+      <h2>How it works</h2>
+      <ol class="rows">
+        <li><b>Create the trap</b><span>An administrator runs <code>/setup</code>.</span></li>
+        <li><b>Spam walks in</b><span>Spam bots post in every channel they can see, including this one.</span></li>
+        <li><b>The bot reacts</b><span>It deletes the message, times the account out and cleans up.</span></li>
+        <li><b>Real people recover</b><span>A DM button lifts the timeout once the account is secured.</span></li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h2>Commands</h2>
+      <ul class="rows">
+        <li><b><code>/setup</code></b><span>Create the trap channel. Administrators.</span></li>
+        <li><b><code>/remove user</code></b><span>Delete a member's recent messages in every channel. Moderators.</span></li>
+        <li><b><code>/help</code></b><span>Show what the bot does. Everyone.</span></li>
+      </ul>
+      <h2>Good to know</h2>
+      <p class="muted">Anyone who posts in the trap loses their recent messages, staff included. The bot only knows messages sent while it was running.</p>
+    </div>
+  </section>
+
+  <section id="setup" class="panel">
+    <h2>Set up your own bot</h2>
+    <p class="muted">You need Node.js 22.12 or newer and a computer or server that stays on.</p>
+    <ol class="steps">
+      <li>
+        <b>Create the application</b>
+        <p>Open the <a href="https://discord.com/developers/applications">Discord Developer Portal</a>, create an application, and copy its <em>Application ID</em> and the <em>Bot token</em>. Keep the token private. No privileged intents are needed.</p>
+      </li>
+      <li>
+        <b>Download and configure</b>
+        <div class="code"><pre><code>git clone https://github.com/neonjava/spam-tracker.git
+cd spam-tracker
+npm install
+cp .env.example .env</code></pre><button type="button" class="copy">Copy</button></div>
+        <p>Open <code>.env</code> and fill in <code>DISCORD_TOKEN</code> and <code>CLIENT_ID</code> (the Application ID).</p>
+      </li>
+      <li>
+        <b>Start the bot</b>
+        <div class="code"><pre><code>npm run prisma:push
+npm run deploy-commands
+npm run build
+npm start</code></pre><button type="button" class="copy">Copy</button></div>
+      </li>
+      <li>
+        <b>Invite it to your server</b>
+        <p>Paste your Application ID to get an invite link with the right permissions. It stays in your browser.</p>
+        <label for="app-id">Application ID</label>
+        <input id="app-id" inputmode="numeric" autocomplete="off" placeholder="17 to 20 digits">
+        <p id="invite-hint" class="muted" role="status">The link appears here.</p>
+        <p><a id="invite" class="button primary" data-permissions="1202590968912" hidden>Invite my bot</a></p>
+      </li>
+      <li>
+        <b>Finish in Discord</b>
+        <p>In <em>Server Settings &gt; Roles</em>, drag the bot's role above regular members and below staff. Then run <code>/setup</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="config" class="panel">
+    <h2>Settings</h2>
+    <p class="muted">All optional, set in <code>.env</code>.</p>
+    <table>
+      <thead><tr><th>Variable</th><th>Default</th><th>What it changes</th></tr></thead>
+      <tbody>
+        <tr><td><code>TRAP_CHANNEL_NAME</code></td><td>dont-msg-or-upload-here</td><td>Name of the channel <code>/setup</code> creates</td></tr>
+        <tr><td><code>TIMEOUT_MINUTES</code></td><td>120</td><td>Length of the timeout</td></tr>
+        <tr><td><code>CLEANUP_MINUTES</code></td><td>20</td><td>How far back messages are deleted</td></tr>
+        <tr><td><code>DASHBOARD_PORT</code></td><td>off</td><td>Read-only status page on <code>127.0.0.1</code></td></tr>
+        <tr><td><code>SOURCE_URL</code></td><td>this repository</td><td>Source link shown by <code>/help</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="muted">Licensed under <a href="https://github.com/neonjava/spam-tracker/blob/main/LICENSE">AGPL-3.0</a>. Made by <a href="https://github.com/neonjava">neonjava</a>. Not affiliated with Discord.</footer>
+</main>
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,5 +1,3 @@
-import { MESSAGE_RETENTION_WINDOW_MS, MESSAGE_CLEANUP_INTERVAL_MS } from '../utils/constants';
-
 export interface TrackedMessage {
   guildId: string;
   channelId: string;
@@ -8,69 +6,53 @@ export interface TrackedMessage {
   createdTimestamp: number;
 }
 
+const PRUNE_INTERVAL_MS = 60_000;
+
+/**
+ * Remembers where recent messages were posted (never their content) so they can
+ * be deleted later. Held in memory: a restart forgets everything.
+ */
 export class MessageTracker {
-  private guildMessages: Map<string, TrackedMessage[]>;
-  private cleanupInterval: NodeJS.Timeout | null = null;
+  private readonly guilds = new Map<string, TrackedMessage[]>();
+  private timer?: NodeJS.Timeout;
 
-  constructor() {
-    this.guildMessages = new Map<string, TrackedMessage[]>();
+  constructor(private readonly retentionMs: number) {}
+
+  track(message: TrackedMessage): void {
+    const messages = this.guilds.get(message.guildId);
+    if (messages) messages.push(message);
+    else this.guilds.set(message.guildId, [message]);
   }
 
-  public track(message: TrackedMessage): void {
-    if (!this.guildMessages.has(message.guildId)) {
-      this.guildMessages.set(message.guildId, []);
-    }
-    this.guildMessages.get(message.guildId)!.push(message);
-  }
-
-  public getUserMessages(guildId: string, authorId: string, since?: number): TrackedMessage[] {
-    const cutoff = since !== undefined ? since : Date.now() - MESSAGE_RETENTION_WINDOW_MS;
-    const messages = this.guildMessages.get(guildId) || [];
-    
-    return messages.filter(msg => 
-      msg.authorId === authorId && msg.createdTimestamp >= cutoff
+  recentBy(guildId: string, authorId: string): TrackedMessage[] {
+    const cutoff = Date.now() - this.retentionMs;
+    return (this.guilds.get(guildId) ?? []).filter(
+      (message) => message.authorId === authorId && message.createdTimestamp >= cutoff,
     );
   }
 
-  public removeMessage(guildId: string, messageId: string): void {
-    const messages = this.guildMessages.get(guildId);
+  forget(guildId: string, messageIds: Set<string>): void {
+    const messages = this.guilds.get(guildId);
     if (messages) {
-      const index = messages.findIndex(msg => msg.messageId === messageId);
-      if (index !== -1) {
-        messages.splice(index, 1);
-      }
+      this.guilds.set(guildId, messages.filter((message) => !messageIds.has(message.messageId)));
     }
   }
 
-  public cleanup(): void {
-    const cutoff = Date.now() - (MESSAGE_RETENTION_WINDOW_MS + 5 * 60 * 1000); // 5 min buffer
-
-    for (const [guildId, messages] of this.guildMessages.entries()) {
-      const filtered = messages.filter(msg => msg.createdTimestamp >= cutoff);
-      
-      if (filtered.length === 0) {
-        this.guildMessages.delete(guildId);
-      } else {
-        this.guildMessages.set(guildId, filtered);
-      }
+  prune(): void {
+    const cutoff = Date.now() - this.retentionMs;
+    for (const [guildId, messages] of this.guilds) {
+      const kept = messages.filter((message) => message.createdTimestamp >= cutoff);
+      if (kept.length > 0) this.guilds.set(guildId, kept);
+      else this.guilds.delete(guildId);
     }
   }
 
-  public startCleanupInterval(): void {
-    if (!this.cleanupInterval) {
-      this.cleanupInterval = setInterval(() => this.cleanup(), MESSAGE_CLEANUP_INTERVAL_MS);
-    }
+  start(): void {
+    this.timer ??= setInterval(() => this.prune(), PRUNE_INTERVAL_MS);
   }
 
-  public destroy(): void {
-    if (this.cleanupInterval) {
-      clearInterval(this.cleanupInterval);
-      this.cleanupInterval = null;
-    }
-    this.guildMessages.clear();
-  }
-
-  public getGuildMessageCount(guildId: string): number {
-    return this.guildMessages.get(guildId)?.length || 0;
+  stop(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
   }
 }

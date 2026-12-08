@@ -1,99 +1,26 @@
-import { describe, it, expect, vi } from 'vitest';
-import { checkBotPermissions, canModerate } from '../src/utils/permissions';
-import { PermissionFlagsBits } from 'discord.js';
+import { describe, expect, it } from 'vitest';
+import { outranks, timeoutBlocker } from '../src/utils/permissions';
+import { member } from './helpers';
 
-describe('Permissions Utils', () => {
-  describe('checkBotPermissions', () => {
-    it('should return hasAll true when bot has all permissions', () => {
-      const mockGuild: any = {
-        members: {
-          me: {
-            permissions: {
-              has: vi.fn().mockReturnValue(true)
-            }
-          }
-        }
-      };
+describe('timeoutBlocker', () => {
+  const bot = member('bot', 10);
 
-      const result = checkBotPermissions(mockGuild);
-      expect(result.hasAll).toBe(true);
-      expect(result.missing).toHaveLength(0);
-    });
+  it('allows a member below the bot', () => expect(timeoutBlocker(bot, member('u', 5))).toBeNull());
+  it('blocks the owner', () => expect(timeoutBlocker(bot, member('owner', 1))).toMatch('owns'));
+  it('blocks administrators', () => expect(timeoutBlocker(bot, member('u', 1, { admin: true }))).toMatch('administrator'));
+  it('blocks an equal or higher role', () => expect(timeoutBlocker(bot, member('u', 10))).toMatch('role'));
+});
 
-    it('should return missing permissions when bot lacks some', () => {
-      const mockGuild: any = {
-        members: {
-          me: {
-            permissions: {
-              has: vi.fn().mockImplementation((perm) => perm !== PermissionFlagsBits.ManageMessages)
-            }
-          }
-        }
-      };
-
-      const result = checkBotPermissions(mockGuild);
-      expect(result.hasAll).toBe(false);
-      expect(result.missing).toContain('ManageMessages');
-    });
+describe('outranks', () => {
+  it('stops a moderator acting on a higher or equal member', () => {
+    expect(outranks(member('mod', 5), member('admin', 9))).toBe(false);
+    expect(outranks(member('mod', 5), member('peer', 5))).toBe(false);
   });
 
-  describe('canModerate', () => {
-    const createMockGuild = (ownerId: string) => ({ ownerId } as any);
-    const createMockMember = (id: string, bot: boolean, position: number) => ({
-      id,
-      user: { id, bot },
-      roles: { highest: { position } },
-      permissions: {
-        has: vi.fn().mockReturnValue(true)
-      }
-    } as any);
-
-    it('canModerate should return false for guild owner', () => {
-      const guild = createMockGuild('u1');
-      const bot = createMockMember('bot1', true, 10);
-      const target = createMockMember('u1', false, 1);
-
-      const result = canModerate(guild, bot, target);
-      expect(result.canModerate).toBe(false);
-      expect(result.reason).toContain('owner');
-    });
-
-    it('canModerate should return false for bots', () => {
-      const guild = createMockGuild('owner1');
-      const bot = createMockMember('bot1', true, 10);
-      const target = createMockMember('bot2', true, 1);
-
-      const result = canModerate(guild, bot, target);
-      expect(result.canModerate).toBe(false);
-      expect(result.reason).toContain('bot');
-    });
-
-    it('canModerate should return false when target role is higher', () => {
-      const guild = createMockGuild('owner1');
-      const bot = createMockMember('bot1', true, 5);
-      const target = createMockMember('u1', false, 10);
-
-      const result = canModerate(guild, bot, target);
-      expect(result.canModerate).toBe(false);
-      expect(result.reason).toContain('role');
-    });
-
-    it('canModerate should return true for valid targets', () => {
-      const guild = createMockGuild('owner1');
-      const bot = createMockMember('bot1', true, 10);
-      const target = createMockMember('u1', false, 5);
-
-      const result = canModerate(guild, bot, target);
-      expect(result.canModerate).toBe(true);
-    });
-
-    it('canModerate should return false for the bot itself', () => {
-      const guild = createMockGuild('owner1');
-      const bot = createMockMember('bot1', true, 10);
-      
-      const result = canModerate(guild, bot, bot);
-      expect(result.canModerate).toBe(false);
-      expect(result.reason).toContain('itself');
-    });
+  it('allows acting downwards, on yourself, and as the owner', () => {
+    const moderator = member('mod', 5);
+    expect(outranks(moderator, member('u', 1))).toBe(true);
+    expect(outranks(moderator, moderator)).toBe(true);
+    expect(outranks(member('owner', 0), member('admin', 9))).toBe(true);
   });
 });

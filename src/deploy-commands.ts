@@ -1,29 +1,19 @@
 import { REST, Routes } from 'discord.js';
-import { config } from './config/environment';
-import { data as setupData } from './commands/setup';
-import { data as removeData } from './commands/remove';
-import { data as helpData } from './commands/help';
-import { LoggingService } from './services/loggingService';
+import { createCommands } from './commands';
+import { loadConfig } from './config';
+import { MessageTracker } from './services/messageTracker';
+import { logger } from './utils/logger';
 
-const commands = [
-  setupData.toJSON(),
-  removeData.toJSON(),
-  helpData.toJSON()
-];
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const commands = createCommands(new MessageTracker(0), config).map((command) => command.data.toJSON());
 
-const rest = new REST({ version: '10' }).setToken(config.discordToken);
+  const rest = new REST().setToken(config.discordToken);
+  await rest.put(Routes.applicationCommands(config.clientId), { body: commands });
+  logger.info(`Registered ${commands.length} slash commands`);
+}
 
-(async () => {
-  try {
-    LoggingService.logInfo('DeployCommands', `Started refreshing ${commands.length} application (/) commands.`);
-
-    const data = await rest.put(
-      Routes.applicationCommands(config.clientId),
-      { body: commands },
-    ) as any[];
-
-    LoggingService.logInfo('DeployCommands', `Successfully reloaded ${data.length} application (/) commands.`);
-  } catch (error) {
-    LoggingService.logError('DeployCommands', 'Failed to deploy commands', error);
-  }
-})();
+main().catch((error) => {
+  logger.error('Failed to register commands', error);
+  process.exit(1);
+});
